@@ -43,6 +43,11 @@ func freeVariablePtr(p *C.QortooVariable) {
 	notifyLifecycle("variable")
 }
 
+func freeMapPtr(p *C.QortooMap) {
+	C.qortoo_map_free(p)
+	notifyLifecycle("map")
+}
+
 func freeLocalConnectivityPtr(p *C.QortooLocalConnectivity) {
 	C.qortoo_local_connectivity_free(p)
 	notifyLifecycle("local_connectivity")

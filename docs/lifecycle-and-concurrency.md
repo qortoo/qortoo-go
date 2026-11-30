@@ -1,6 +1,6 @@
 # Lifecycle and Concurrency
 
-Every `Client`, datatype (`Counter`, `Variable`), and `LocalConnectivity` owns a native
+Every `Client`, datatype (`Counter`, `Variable`, `Map`), and `LocalConnectivity` owns a native
 handle. Call `Close` deterministically; the runtime cleanup registered by each
 constructor is only a leak fallback and is not guaranteed to run, including at process
 exit.

@@ -7,7 +7,7 @@
 
 Go binding for the [Qortoo](https://github.com/qortoo/qortoo-rs) CRDT SDK. It wraps
 `qortoo-ffi`'s C ABI with cgo and exposes idiomatic Go types (`Client`, `Counter`,
-`Variable`, `Handler`) over the same conflict-free datatypes, transactions, and
+`Variable`, `Map`, `Handler`) over the same conflict-free datatypes, transactions, and
 observability pipeline as the Rust core.
 
 Qortoo has not reached a first release yet: the public API, the native SDK
@@ -138,6 +138,29 @@ if err := variable.Get(&profile); err != nil {
 
 The stored JSON is what a Rust or any other binding reads back, so both sides must
 agree on the schema.
+
+A `Map` stores a JSON value for each UTF-8 key. `Put` and `Remove` return the
+previous value and report whether the entry existed. `Get` reports whether
+the key exists and leaves the destination alone when it is absent. A stored
+JSON `null` is a present entry.
+
+```go
+settings, err := client.SubscribeOrCreateMap("settings", nil)
+if err != nil {
+    log.Fatal(err)
+}
+defer settings.Close()
+
+if _, _, err := settings.Put("theme", "dark"); err != nil {
+    log.Fatal(err)
+}
+var theme string
+found, err := settings.Get("theme", &theme)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(found, theme)
+```
 
 Without a connectivity option, `NewClient` uses the SDK-default no-op backend, so this
 example never leaves the process. See

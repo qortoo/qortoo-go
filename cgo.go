@@ -11,11 +11,10 @@
 // Inside this repository, `make test` stages a matching SDK from the qortoo-rs
 // checkout selected by QORTOO_RS_DIR.
 //
-// A Client provides two datatypes: Counter, a conflict-free counter, and
-// Variable, a last-writer-wins holder of a single JSON value. Variable values
-// cross the boundary as encoding/json output and are stored verbatim, so they
-// must be JSON-representable and every language reading the same variable must
-// agree on the schema.
+// A Client provides Counter, Variable, and Map. Variable holds one JSON value
+// and Map holds JSON values by key. Values cross the boundary as encoding/json
+// output and are stored verbatim. Applications sharing data across languages
+// must agree on its schema.
 //
 // Every object returned by this package owns a native handle and must be
 // released with its Close method. As a backstop, an unreachable wrapper frees
@@ -55,6 +54,7 @@ extern void goQortooOnError(uintptr_t userdata, int32_t code, char *msg);
 extern void goQortooUserdataDrop(uintptr_t userdata);
 extern int32_t goQortooTxCallback(QortooCounter *tx_counter, uintptr_t userdata);
 extern int32_t goQortooVariableTxCallback(QortooVariable *tx_variable, uintptr_t userdata);
+extern int32_t goQortooMapTxCallback(QortooMap *tx_map, uintptr_t userdata);
 
 // Non-static on purpose: cgo preambles are per-file translation units, so these
 // must have external linkage to be callable from the other files of this package.
@@ -74,6 +74,9 @@ QortooTxCallback qortooGoTxCB(void) {
 }
 QortooVariableTxCallback qortooGoVariableTxCB(void) {
 	return goQortooVariableTxCallback;
+}
+QortooMapTxCallback qortooGoMapTxCB(void) {
+	return goQortooMapTxCallback;
 }
 */
 import "C"
