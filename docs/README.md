@@ -11,11 +11,9 @@ header, and native SDK releases are maintained in
 | [Observability](observability.md) | Logging, tracing, metrics, shutdown, and W3C trace-context propagation |
 | [Performance](performance.md) | Central benchmark runs and result interpretation |
 
-A `Client` provides two datatypes: `Counter`, a conflict-free counter, and `Variable`,
-a last-writer-wins holder of a single JSON value. `Variable` values cross the boundary
-as `encoding/json` output and are stored verbatim, so the cross-language value contract
-they follow is documented once, by
-[`qortoo-rs`](https://github.com/qortoo/qortoo-rs/blob/main/docs/variable.md).
+A `Client` provides `Counter`, [`Variable`](https://github.com/qortoo/qortoo-rs/blob/main/docs/variable.md),
+and [`Map`](https://github.com/qortoo/qortoo-rs/blob/main/docs/map.md). Values cross the
+boundary as `encoding/json` output and are stored verbatim.
 
 The C ABI contract, error mapping, callback/userdata ownership, header generation, and
 native SDK staging are documented by

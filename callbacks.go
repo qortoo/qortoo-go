@@ -73,3 +73,17 @@ func goQortooVariableTxCallback(txVariable *C.QortooVariable, userdata C.uintptr
 		ptr:      txVariable,
 	})
 }
+
+//export goQortooMapTxCallback
+func goQortooMapTxCallback(txMap *C.QortooMap, userdata C.uintptr_t) C.int32_t {
+	txc, ok := cgo.Handle(userdata).Value().(*txContext[Map])
+	if !ok {
+		return 1
+	}
+	tx := &Map{
+		datatype: datatype{shared: C.qortoo_map_as_datatype(txMap), borrowed: true},
+		ptr:      txMap,
+	}
+	defer tx.Close()
+	return txc.run(tx)
+}
