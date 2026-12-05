@@ -191,3 +191,22 @@ if err := first.Open(); err != nil {
 
 See [Lifecycle and Concurrency](lifecycle-and-concurrency.md) before using native
 handles or callbacks in a long-running service.
+
+## Read the Current Value as JSON
+
+Counter, Variable, and Map each provide `ToJSON() (json.RawMessage, error)`.
+Use it to read the current local value without synchronizing:
+
+```go
+raw, err := counter.ToJSON()
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(string(raw))
+```
+
+A new Counter returns `0`, a new Variable returns `null`, and a new Map
+returns `{}`. A Map includes all live entries, including entries whose value
+is JSON null. Deleted entries are omitted. The SDK serializes the value as
+JSON, so original formatting and object key order may differ. This method
+requires the `qortoo_datatype_to_json` symbol introduced in native ABI 1.3.
