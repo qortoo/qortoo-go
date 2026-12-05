@@ -12,6 +12,7 @@ import "C"
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"runtime"
 	"runtime/cgo"
@@ -95,6 +96,22 @@ func (d *datatype) release() bool {
 	d.shared = nil
 	d.client = nil
 	return owned
+}
+
+// ToJSON returns the current local value as JSON without synchronizing.
+// Counter returns an integer, Variable returns its stored JSON value, and Map
+// returns an object containing its live entries. JSON formatting and object key
+// order are unspecified. The returned bytes are owned by the caller.
+func (d *datatype) ToJSON() (json.RawMessage, error) {
+	defer runtime.KeepAlive(d)
+	var out C.QortooOwnedBytes
+	var cerr C.QortooError
+	C.qortoo_datatype_to_json(d.shared, &out, &cerr)
+	raw := takeOwnedBytes(&out)
+	if err := takeError(&cerr); err != nil {
+		return nil, err
+	}
+	return raw, nil
 }
 
 // Sync performs a blocking push/pull with the connectivity backend. Use

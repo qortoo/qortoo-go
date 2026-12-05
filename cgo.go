@@ -81,7 +81,10 @@ QortooMapTxCallback qortooGoMapTxCB(void) {
 */
 import "C"
 
-import "unsafe"
+import (
+	"bytes"
+	"unsafe"
+)
 
 // goString copies and frees a Rust-owned C string.
 func goString(s *C.char) string {
@@ -110,5 +113,5 @@ func takeOwnedBytes(b *C.QortooOwnedBytes) []byte {
 	if b.data == nil || b.len == 0 {
 		return nil
 	}
-	return C.GoBytes(unsafe.Pointer(b.data), C.int(b.len))
+	return bytes.Clone(unsafe.Slice((*byte)(b.data), b.len))
 }
