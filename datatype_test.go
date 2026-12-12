@@ -10,7 +10,10 @@ import (
 )
 
 func TestDatatypeDeleteThroughSharedHandle(t *testing.T) {
-	client, err := NewClient("go-binding-test", "datatype-delete")
+	conn := NewLocalConnectivity()
+	t.Cleanup(conn.Close)
+	conn.SetRealtime(false)
+	client, err := NewClient("go-binding-test", "datatype-delete", WithLocalConnectivity(conn))
 	require.NoError(t, err)
 	t.Cleanup(client.Close)
 	require.NoError(t, client.Open())
@@ -20,6 +23,7 @@ func TestDatatypeDeleteThroughSharedHandle(t *testing.T) {
 	t.Cleanup(counter.Close)
 	require.NoError(t, counter.Sync())
 	require.NoError(t, counter.Delete())
+	require.Equal(t, StateDeleting, counter.State())
 	require.NoError(t, counter.Sync())
 	require.Equal(t, StateDisabled, counter.State())
 }
