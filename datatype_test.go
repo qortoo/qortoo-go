@@ -9,6 +9,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestDatatypeDeleteThroughSharedHandle(t *testing.T) {
+	client, err := NewClient("go-binding-test", "datatype-delete")
+	require.NoError(t, err)
+	t.Cleanup(client.Close)
+	require.NoError(t, client.Open())
+
+	counter, err := client.CreateCounter("count", nil)
+	require.NoError(t, err)
+	t.Cleanup(counter.Close)
+	require.NoError(t, counter.Sync())
+	require.NoError(t, counter.Delete())
+	require.NoError(t, counter.Sync())
+	require.Equal(t, StateDisabled, counter.State())
+}
+
 func TestDatatypeToJSONReadsLocalValue(t *testing.T) {
 	conn := NewLocalConnectivity()
 	t.Cleanup(conn.Close)

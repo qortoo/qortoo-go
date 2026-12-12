@@ -146,6 +146,16 @@ func (d *datatype) Unsubscribe() error {
 	return takeError(&cerr)
 }
 
+// Delete schedules deletion of the entire datatype. With manual connectivity, call
+// Sync on the same handle to confirm deletion. If Sync fails transiently, retry it
+// while the handle remains in StateDeleting. Close still releases the handle.
+func (d *datatype) Delete() error {
+	defer runtime.KeepAlive(d)
+	var cerr C.QortooError
+	C.qortoo_datatype_delete(d.shared, &cerr)
+	return takeError(&cerr)
+}
+
 // Key returns the datatype key.
 func (d *datatype) Key() string {
 	defer runtime.KeepAlive(d)
