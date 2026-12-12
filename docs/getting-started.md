@@ -210,3 +210,25 @@ returns `{}`. A Map includes all live entries, including entries whose value
 is JSON null. Deleted entries are omitted. The SDK serializes the value as
 JSON, so original formatting and object key order may differ. This method
 requires the `qortoo_datatype_to_json` symbol introduced in native ABI 1.3.
+
+## Delete a Datatype
+
+Counter, Variable, and Map each provide `Delete() error` on a writable, subscribed
+handle. It schedules deletion of the entire resource. `Unsubscribe()` ends only
+this client's subscription, and `Map.Remove()` removes a single entry.
+
+With manual connectivity, confirm deletion by synchronizing the same handle:
+
+```go
+if err := counter.Delete(); err != nil {
+    log.Fatal(err)
+}
+if err := counter.Sync(); err != nil {
+    log.Fatal(err)
+}
+```
+
+Realtime connectivity can confirm deletion automatically. If synchronization fails
+transiently and the handle remains in `StateDeleting`, retry `Sync()` on that handle.
+Confirmation discards unacknowledged edits from the send buffer. Release the handle
+with `Close()` as usual. `Delete()` requires native ABI 1.4 or later in major version 1.
