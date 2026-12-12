@@ -13,7 +13,7 @@ env:
   # an unrelated change on qortoo-rs/main — see canary.yml for that signal instead.
   # Canary opens a dedicated PR to update this after the exact commit passes on every
   # supported OS and remains ABI-compatible (see version.go's expectedABIMajor).
-  QORTOO_RS_REF: 328d4a08149823746045ac7a5e85b8df29605fba
+  QORTOO_RS_REF: 871f039aa3953ad18e590f03de0c111c54237e00
 
 jobs:
   quality:
