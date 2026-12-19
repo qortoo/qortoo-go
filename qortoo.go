@@ -28,7 +28,7 @@ const (
 	StateSubscribingOrCreating DatatypeState = 2
 	StateSubscribed            DatatypeState = 3
 	StateUnsubscribing         DatatypeState = 4
-	StateDeleting              DatatypeState = 5
+	StateDestroying            DatatypeState = 5
 	StateDisabled              DatatypeState = 6
 )
 
@@ -44,8 +44,8 @@ func (s DatatypeState) String() string {
 		return "Subscribed"
 	case StateUnsubscribing:
 		return "Unsubscribing"
-	case StateDeleting:
-		return "Deleting"
+	case StateDestroying:
+		return "Destroying"
 	case StateDisabled:
 		return "Disabled"
 	default:

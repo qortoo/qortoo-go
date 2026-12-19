@@ -264,7 +264,7 @@ func TestUseAfterCloseIsDefined(t *testing.T) {
 	require.Error(t, err)
 	require.Error(t, counter.Sync())
 	require.Error(t, counter.Unsubscribe())
-	require.ErrorIs(t, counter.Delete(), &Error{Code: ErrCodeInvalidArgument})
+	require.ErrorIs(t, counter.Destroy(), &Error{Code: ErrCodeInvalidArgument})
 
 	variable, err := client.CreateVariable("closed-variable", nil)
 	require.NoError(t, err)
