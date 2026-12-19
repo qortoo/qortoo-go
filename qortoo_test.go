@@ -20,7 +20,7 @@ func TestDatatypeStateString(t *testing.T) {
 		{StateSubscribingOrCreating, "SubscribingOrCreating"},
 		{StateSubscribed, "Subscribed"},
 		{StateUnsubscribing, "Unsubscribing"},
-		{StateDeleting, "Deleting"},
+		{StateDestroying, "Destroying"},
 		{StateDisabled, "Disabled"},
 		{DatatypeState(42), "Unknown"},
 	}

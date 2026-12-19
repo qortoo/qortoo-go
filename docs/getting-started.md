@@ -51,12 +51,7 @@ major in `version.go`. A mismatch panics before the application can cross an uns
 boundary. The SDK version, ABI version, target, and build profile are also recorded in
 the SDK's `manifest.json`.
 
-That check is narrower than it may look. A matching ABI major only means the struct
-layouts, symbol names, and calling conventions the two sides agree on haven't changed —
-it says nothing about behavior. The only revision this module's own CI has actually built
-and tested it against is the exact one in `QORTOO_RS_REF`; a different `qortoo-rs`
-revision that happens to share the same ABI major passes the panic check but is
-untested by this repository's own CI.
+Use the native SDK built from the exact Rust revision in `QORTOO_RS_REF`. Before the first stable release, a symbol rename can leave the ABI version unchanged. For example, only builds of ABI 1.4 that export `qortoo_datatype_destroy` support `Destroy()`. With an older header or static library, the build can fail before the startup check runs.
 
 ## Upstream Compatibility Checks
 
@@ -211,16 +206,14 @@ is JSON null. Deleted entries are omitted. The SDK serializes the value as
 JSON, so original formatting and object key order may differ. This method
 requires the `qortoo_datatype_to_json` symbol introduced in native ABI 1.3.
 
-## Delete a Datatype
+## Destroy a Datatype
 
-Counter, Variable, and Map each provide `Delete() error` on a writable, subscribed
-handle. It schedules deletion of the entire resource. `Unsubscribe()` ends only
-this client's subscription, and `Map.Remove()` removes a single entry.
+Call `Destroy()` on a writable, subscribed Counter, Variable, or Map to schedule deletion of the entire datatype. Use `Unsubscribe()` to end only this client's subscription or `Map.Remove()` to remove a single entry.
 
-With manual connectivity, confirm deletion by synchronizing the same handle:
+With manual connectivity, call `Sync()` on the same handle to confirm the request.
 
 ```go
-if err := counter.Delete(); err != nil {
+if err := counter.Destroy(); err != nil {
     log.Fatal(err)
 }
 if err := counter.Sync(); err != nil {
@@ -228,7 +221,4 @@ if err := counter.Sync(); err != nil {
 }
 ```
 
-Realtime connectivity can confirm deletion automatically. If synchronization fails
-transiently and the handle remains in `StateDeleting`, retry `Sync()` on that handle.
-Confirmation discards unacknowledged edits from the send buffer. Release the handle
-with `Close()` as usual. `Delete()` requires native ABI 1.4 or later in major version 1.
+Realtime connectivity sends the request automatically. If synchronization fails transiently and the handle remains in `StateDestroying`, retry `Sync()` on that handle. Confirmation changes the state to `StateDisabled` and discards unacknowledged edits from the send buffer. Release the handle with `Close()` as usual.
