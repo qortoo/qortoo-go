@@ -210,7 +210,7 @@ func TestVariableCleanupKeepsClientReachable(t *testing.T) {
 
 	previous, err := variable.Set("still working")
 	require.NoError(t, err)
-	require.Nil(t, previous)
+	require.Equal(t, "null", previous.String())
 
 	// The wrapper becomes unreachable here, so the cleanup backstop must free
 	// the variable handle and, with it, the last reference to the client.
@@ -242,7 +242,7 @@ func TestTransactionVariableRegistersNoCleanup(t *testing.T) {
 	require.Zero(t, rec.count("variable"), "tx-scoped variables must not register cleanups")
 
 	var value string
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "committed", value)
 }
 
@@ -275,8 +275,8 @@ func TestUseAfterCloseIsDefined(t *testing.T) {
 	require.Zero(t, variable.ClientVersion())
 	previous, err := variable.Set("after close")
 	require.Error(t, err)
-	require.Nil(t, previous, "a failed Set must leave the previous-value buffer at its sentinel")
-	require.Error(t, variable.Get(new(string)))
+	require.Zero(t, previous, "a failed Set must leave the previous-value buffer at its sentinel")
+	require.Error(t, readVariable(variable, new(string)))
 	require.Error(t, variable.Sync())
 	require.Error(t, variable.Unsubscribe())
 

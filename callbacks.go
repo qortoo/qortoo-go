@@ -87,3 +87,17 @@ func goQortooMapTxCallback(txMap *C.QortooMap, userdata C.uintptr_t) C.int32_t {
 	defer tx.Close()
 	return txc.run(tx)
 }
+
+//export goQortooListTxCallback
+func goQortooListTxCallback(txList *C.QortooList, userdata C.uintptr_t) C.int32_t {
+	txc, ok := cgo.Handle(userdata).Value().(*txContext[List])
+	if !ok {
+		return 1
+	}
+	tx := &List{
+		datatype: datatype{shared: C.qortoo_list_as_datatype(txList), borrowed: true},
+		ptr:      txList,
+	}
+	defer tx.Close()
+	return txc.run(tx)
+}

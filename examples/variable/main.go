@@ -35,7 +35,7 @@ func main() {
 	}
 	defer variable.Close()
 
-	// Set returns the value held just before the call — nil before the first Set.
+	// Set returns the value held just before the call — JSON null before the first Set.
 	previous, err := variable.Set(Profile{Name: "ada", Age: 36})
 	if err != nil {
 		log.Fatal(err)
@@ -43,7 +43,11 @@ func main() {
 	fmt.Println(previous)
 
 	var profile Profile
-	if err := variable.Get(&profile); err != nil {
+	current, err := variable.Get()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := current.Decode(&profile); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println(profile)

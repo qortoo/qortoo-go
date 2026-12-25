@@ -40,7 +40,7 @@ func TestVariableStartsAtJSONNull(t *testing.T) {
 	require.Equal(t, TypeVariable, variable.Type())
 
 	var value any
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Nil(t, value, "a variable holds JSON null until the first Set")
 	require.Zero(t, variable.ClientVersion(), "Get must not produce an operation")
 }
@@ -53,46 +53,46 @@ func TestVariableRoundTripsJSONShapes(t *testing.T) {
 	}{
 		{"string", "hello", func(t *testing.T, variable *Variable) {
 			var got string
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, "hello", got)
 		}},
 		{"bool", true, func(t *testing.T, variable *Variable) {
 			var got bool
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.True(t, got)
 		}},
 		{"number", 42, func(t *testing.T, variable *Variable) {
 			var got int
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, 42, got)
 		}},
 		{"struct", profile{Name: "ada", Age: 36}, func(t *testing.T, variable *Variable) {
 			var got profile
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, profile{Name: "ada", Age: 36}, got)
 		}},
 		{"slice", []string{"a", "b"}, func(t *testing.T, variable *Variable) {
 			var got []string
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, []string{"a", "b"}, got)
 		}},
 		{"map", map[string]int{"x": 1, "y": 2}, func(t *testing.T, variable *Variable) {
 			var got map[string]int
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, map[string]int{"x": 1, "y": 2}, got)
 		}},
 		{"integer-map-keys", map[int]string{1: "one", 2: "two"}, func(t *testing.T, variable *Variable) {
 			var got map[int]string
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Equal(t, map[int]string{1: "one", 2: "two"}, got)
 		}},
 		{"nil", nil, func(t *testing.T, variable *Variable) {
 			var got *profile
-			require.NoError(t, variable.Get(&got))
+			require.NoError(t, readVariable(variable, &got))
 			require.Nil(t, got, "a nullable destination tells JSON null apart from a value")
 
 			var zero profile
-			require.NoError(t, variable.Get(&zero))
+			require.NoError(t, readVariable(variable, &zero))
 			require.Equal(t, profile{}, zero, "JSON null leaves a non-nullable destination at its zero value")
 		}},
 	}
@@ -112,26 +112,26 @@ func TestVariableSetReturnsThePreviousValue(t *testing.T) {
 
 	previous, err := variable.Set("first")
 	require.NoError(t, err)
-	require.Nil(t, previous, "the first Set reports the initial JSON null as nil")
+	require.Equal(t, "null", previous.String())
 
 	// A variable may hold a different shape on every Set, so the previous value
 	// is dynamic and independent of the type being written.
 	previous, err = variable.Set(profile{Name: "ada", Age: 36})
 	require.NoError(t, err)
-	require.Equal(t, "first", previous)
+	require.Equal(t, `"first"`, previous.String())
 
 	previous, err = variable.Set(7)
 	require.NoError(t, err)
-	require.Equal(t, map[string]any{"name": "ada", "age": json.Number("36")}, previous)
+	require.JSONEq(t, `{"name":"ada","age":36}`, previous.String())
 
 	previous, err = variable.Set(nil)
 	require.NoError(t, err)
-	require.Equal(t, json.Number("7"), previous, "numbers keep their exact text as json.Number")
+	require.Equal(t, "7", previous.String())
 
 	// An explicitly stored null is reported exactly like the initial null.
 	previous, err = variable.Set("after-null")
 	require.NoError(t, err)
-	require.Nil(t, previous)
+	require.Equal(t, "null", previous.String())
 }
 
 func TestVariableKeepsNumbersExactForDynamicDestinations(t *testing.T) {
@@ -143,14 +143,14 @@ func TestVariableKeepsNumbersExactForDynamicDestinations(t *testing.T) {
 	require.NoError(t, err)
 
 	var value any
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, json.Number(big), value)
 
 	// Nested numbers reaching an any are kept exact too.
 	_, err = variable.Set(map[string]json.RawMessage{"n": json.RawMessage(big)})
 	require.NoError(t, err)
 	var nested map[string]any
-	require.NoError(t, variable.Get(&nested))
+	require.NoError(t, readVariable(variable, &nested))
 	require.Equal(t, map[string]any{"n": json.Number(big)}, nested)
 }
 
@@ -164,7 +164,7 @@ func TestVariableStoresJSONBytesVerbatim(t *testing.T) {
 	require.NoError(t, err)
 
 	var got json.RawMessage
-	require.NoError(t, variable.Get(&got))
+	require.NoError(t, readVariable(variable, &got))
 	require.Equal(t, string(raw), string(got))
 }
 
@@ -190,7 +190,7 @@ func TestVariableSetRejectsUnmarshallableValues(t *testing.T) {
 
 	require.Equal(t, version, variable.ClientVersion(), "a marshalling failure must not reach the native side")
 	var value string
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "kept", value)
 }
 
@@ -200,15 +200,15 @@ func TestVariableGetRejectsInvalidDestinations(t *testing.T) {
 	require.NoError(t, err)
 
 	var mismatched int
-	require.Error(t, variable.Get(&mismatched), "an object cannot decode into an int")
+	require.Error(t, readVariable(variable, &mismatched), "an object cannot decode into an int")
 
 	var nonPointer profile
-	require.Error(t, variable.Get(nonPointer), "a non-pointer destination cannot be written to")
-	require.Error(t, variable.Get(nil))
+	require.Error(t, readVariable(variable, nonPointer), "a non-pointer destination cannot be written to")
+	require.Error(t, readVariable(variable, nil))
 
 	// None of that touched the stored value.
 	var value profile
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, profile{Name: "ada", Age: 36}, value)
 }
 
@@ -226,7 +226,7 @@ func TestVariableTransactionCommitsAndRestoresExactly(t *testing.T) {
 		return err
 	}))
 	var value string
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "committed", value)
 
 	// Every Set of an aborted transaction is undone, not just the last one.
@@ -241,7 +241,7 @@ func TestVariableTransactionCommitsAndRestoresExactly(t *testing.T) {
 		return wantErr
 	})
 	require.ErrorIs(t, err, wantErr)
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "committed", value)
 
 	err = variable.Transaction("panic", func(tx *Variable) error {
@@ -251,7 +251,7 @@ func TestVariableTransactionCommitsAndRestoresExactly(t *testing.T) {
 		panic("boom")
 	})
 	require.Error(t, err)
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "committed", value)
 }
 
@@ -273,7 +273,7 @@ func TestVariableTransactionContextRollsBack(t *testing.T) {
 	require.ErrorIs(t, err, wantErr, "the body's error must survive the FFI round trip")
 
 	var value string
-	require.NoError(t, variable.Get(&value))
+	require.NoError(t, readVariable(variable, &value))
 	require.Equal(t, "committed", value)
 }
 
@@ -313,7 +313,7 @@ func TestVariableSyncBetweenTwoClients(t *testing.T) {
 
 	require.NoError(t, variable2.Sync())
 	var got profile
-	require.NoError(t, variable2.Get(&got))
+	require.NoError(t, readVariable(variable2, &got))
 	require.Equal(t, profile{Name: "ada", Age: 36}, got)
 
 	// The later write wins on both replicas.
@@ -323,7 +323,7 @@ func TestVariableSyncBetweenTwoClients(t *testing.T) {
 	require.NoError(t, variable1.Sync())
 
 	var value string
-	require.NoError(t, variable1.Get(&value))
+	require.NoError(t, readVariable(variable1, &value))
 	require.Equal(t, "overwritten", value)
 
 	require.NoError(t, variable2.Unsubscribe())
@@ -336,4 +336,12 @@ func TestVariableSetAndUnsetHandler(t *testing.T) {
 	variable.SetHandler(1, &Handler{OnStateChange: func(oldState, newState DatatypeState) {}})
 	require.True(t, variable.UnsetHandler(1))
 	require.False(t, variable.UnsetHandler(1))
+}
+
+func readVariable(v *Variable, dst any) error {
+	value, err := v.Get()
+	if err != nil {
+		return err
+	}
+	return value.Decode(dst)
 }

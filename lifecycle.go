@@ -47,6 +47,10 @@ func freeMapPtr(p *C.QortooMap) {
 	C.qortoo_map_free(p)
 	notifyLifecycle("map")
 }
+func freeListPtr(p *C.QortooList) {
+	C.qortoo_list_free(p)
+	notifyLifecycle("list")
+}
 
 func freeLocalConnectivityPtr(p *C.QortooLocalConnectivity) {
 	C.qortoo_local_connectivity_free(p)

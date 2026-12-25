@@ -12,11 +12,8 @@ extern QortooVariableTxCallback qortooGoVariableTxCB(void);
 import "C"
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"runtime"
-	"unsafe"
 )
 
 // Variable is a last-writer-wins datatype holding a single JSON value.
@@ -25,13 +22,6 @@ import (
 // which is indistinguishable from an explicitly stored nil. Concurrent writes are
 // resolved by the logical timestamp of each Set, so every replica converges on the
 // same winner regardless of the order in which the writes arrive.
-//
-// Values cross the boundary as JSON produced by encoding/json, which is also what a
-// Rust or any other binding reads back — so the value must be JSON-representable and
-// both sides must agree on the schema. Map keys follow encoding/json: strings,
-// integer types, and types implementing encoding.TextMarshaler are supported; other
-// key types are not. The stored bytes are kept verbatim: they are never reparsed,
-// reordered, or re-encoded by the SDK.
 type Variable struct {
 	datatype
 	ptr *C.QortooVariable
@@ -78,79 +68,34 @@ func (c *Client) SubscribeOrCreateVariable(key string, opts *DatatypeOptions) (*
 	})
 }
 
-// Set stores value as the new JSON value and returns the value held just before
-// this call — nil for the first Set and for a stored JSON null.
-//
-// The previous value has no destination type to decode into (a variable may hold a
-// different shape on every Set), so it is returned dynamically, with JSON numbers
-// kept as json.Number.
-//
-// value is marshalled with encoding/json before any native call: a marshalling
-// error is returned as-is and leaves the variable untouched.
-func (v *Variable) Set(value any) (any, error) {
-	data, err := json.Marshal(value)
+// Set stores value and returns the previous JSON, initially null.
+func (v *Variable) Set(value any) (Value, error) {
+	data, err := encodeValue(value)
 	if err != nil {
-		return nil, err
+		return Value{}, err
 	}
 	defer runtime.KeepAlive(v)
 
 	var previous C.QortooOwnedBytes
 	var cerr C.QortooError
 	// The native call copies data before returning, so passing Go memory is safe.
-	C.qortoo_variable_set_raw(
+	C.qortoo_variable_set(
 		v.ptr,
-		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))),
+		bytePtr(data),
 		C.uintptr_t(len(data)),
 		&previous,
 		&cerr,
 	)
-	raw := takeOwnedBytes(&previous)
-	if err := takeError(&cerr); err != nil {
-		return nil, err
-	}
-	return decodeJSONValue(raw)
+	return takeValue(&previous, &cerr)
 }
 
-// Get decodes the current value into dst, which must be a non-nil pointer, exactly
-// as encoding/json would. JSON numbers reaching an any destination are kept as
-// json.Number.
-//
-// The initial and an explicitly stored null both decode as JSON null, which leaves
-// a non-nullable destination unchanged; decode into a pointer, an any, or a
-// type with a custom unmarshaller to tell null apart from a stored zero.
-//
-// Get reads local state only: it produces no operation and changes neither the
-// datatype version nor the push buffer, so it is allowed in every state.
-func (v *Variable) Get(dst any) error {
+// Get returns the local JSON without synchronizing or decoding it.
+func (v *Variable) Get() (Value, error) {
 	defer runtime.KeepAlive(v)
 	var value C.QortooOwnedBytes
 	var cerr C.QortooError
-	C.qortoo_variable_get_raw(v.ptr, &value, &cerr)
-	raw := takeOwnedBytes(&value)
-	if err := takeError(&cerr); err != nil {
-		return err
-	}
-	return newJSONDecoder(raw).Decode(dst)
-}
-
-// newJSONDecoder returns the decoder every value crossing this boundary is read
-// with. UseNumber keeps a JSON number that lands in an any exact instead of
-// rounding it through float64; it does not affect a typed destination.
-func newJSONDecoder(raw []byte) *json.Decoder {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	return dec
-}
-
-// decodeJSONValue decodes SDK-produced JSON bytes into a dynamic Go value. The core
-// guarantees exactly one valid JSON value, so a failure here means the boundary is
-// broken rather than the input is bad.
-func decodeJSONValue(raw []byte) (any, error) {
-	var out any
-	if err := newJSONDecoder(raw).Decode(&out); err != nil {
-		return nil, err
-	}
-	return out, nil
+	C.qortoo_variable_get(v.ptr, &value, &cerr)
+	return takeValue(&value, &cerr)
 }
 
 // Transaction executes fn atomically: if fn returns an error (or panics), every
