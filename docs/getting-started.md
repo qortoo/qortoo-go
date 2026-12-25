@@ -6,7 +6,7 @@
 
 - Go 1.25 or newer
 - `CGO_ENABLED=1` and a C toolchain
-- A matching native SDK with the ABI 1.5 List entry points and un-suffixed Variable and Map functions, containing `include/qortoo.h`, `lib/libqortoo_ffi.a`, `lib/pkgconfig/qortoo-ffi.pc`, and `manifest.json`
+- A native SDK for ABI 1.5 containing `include/qortoo.h`, `lib/libqortoo_ffi.a`, `lib/pkgconfig/qortoo-ffi.pc`, and `manifest.json`
 
 The supported CI targets are Linux and macOS on the architectures provided by `ubuntu-latest` and `macos-latest`. The native library is linked statically, so built programs do not need `LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH`, or a separately installed Qortoo dynamic library at runtime.
 
@@ -38,7 +38,7 @@ make test
 
 At process startup, the package compares the linked library's ABI major with the ABI major in `version.go`. A mismatch panics before the application can cross an unsafe ABI boundary. The SDK version, ABI version, target, and build profile are also recorded in the SDK's `manifest.json`.
 
-Use the native SDK built from the exact Rust revision in `QORTOO_RS_REF`. Before the first stable release, a symbol rename can leave the ABI version unchanged. For example, only builds of ABI 1.4 that export `qortoo_datatype_destroy` support `Destroy()`. With an older header or static library, the build can fail before the startup check runs.
+If cgo reports missing declarations or the linker reports undefined symbols, check that `CGO_CFLAGS` and `CGO_LDFLAGS` point to the same SDK. Rebuild the header and static library together from the pinned Rust revision if needed.
 
 ## Upstream Compatibility Checks
 
@@ -183,7 +183,7 @@ if err != nil {
 fmt.Println(string(raw))
 ```
 
-A new Counter returns `0`, a new Variable returns `null`, a new Map returns `{}` and a new List returns `[]`. A Map includes all live entries, including entries whose value is JSON null. Deleted entries are omitted. The SDK serializes the value as JSON, so original formatting and object key order may differ. This method requires the `qortoo_datatype_to_json` symbol introduced in native ABI 1.3.
+A new Counter returns `0`, a new Variable returns `null`, a new Map returns `{}` and a new List returns `[]`. A Map includes all live entries, including entries whose value is JSON null. Deleted entries are omitted. The SDK serializes the value as JSON, so original formatting and object key order may differ.
 
 ## Destroy a Datatype
 
