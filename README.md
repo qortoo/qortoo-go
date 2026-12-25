@@ -7,7 +7,7 @@
 
 Go binding for the [Qortoo](https://github.com/qortoo/qortoo-rs) CRDT SDK. It wraps
 `qortoo-ffi`'s C ABI with cgo and exposes idiomatic Go types (`Client`, `Counter`,
-`Variable`, `Map`, `Handler`) over the same conflict-free datatypes, transactions, and
+`Variable`, `Map`, `List`, `Handler`) over the same conflict-free datatypes, transactions, and
 observability pipeline as the Rust core.
 
 Qortoo has not reached a first release yet: the public API, the native SDK
@@ -108,9 +108,7 @@ func main() {
 }
 ```
 
-A `Variable` holds a single JSON value under last-writer-wins resolution. `Set` takes
-any value `encoding/json` can marshal and returns the value held just before the call;
-`Get` decodes the current value into a destination pointer:
+A `Variable` holds one JSON value. `Set` returns the previous `qortoo.Value` and `Get` returns the current one. Call `Decode` when you need a Go object.
 
 ```go
 variable, err := client.SubscribeOrCreateVariable("profile", nil)
@@ -128,10 +126,14 @@ previous, err := variable.Set(Profile{Name: "ada", Age: 36})
 if err != nil {
     log.Fatal(err)
 }
-fmt.Println("previous value:", previous) // nil before the first Set
+fmt.Println("previous value:", previous) // JSON null before the first Set
 
 var profile Profile
-if err := variable.Get(&profile); err != nil {
+current, err := variable.Get()
+if err != nil {
+    log.Fatal(err)
+}
+if err := current.Decode(&profile); err != nil {
     log.Fatal(err)
 }
 ```
@@ -139,10 +141,7 @@ if err := variable.Get(&profile); err != nil {
 The stored JSON is what a Rust or any other binding reads back, so both sides must
 agree on the schema.
 
-A `Map` stores a JSON value for each UTF-8 key. `Put` and `Remove` return the
-previous value and report whether the entry existed. `Get` reports whether
-the key exists and leaves the destination alone when it is absent. A stored
-JSON `null` is a present entry.
+A `Map` stores JSON values by UTF-8 key. `Put` and `Remove` return the previous value. All three methods report whether the key existed, including stored JSON nulls.
 
 ```go
 settings, err := client.SubscribeOrCreateMap("settings", nil)
@@ -154,13 +153,14 @@ defer settings.Close()
 if _, _, err := settings.Put("theme", "dark"); err != nil {
     log.Fatal(err)
 }
-var theme string
-found, err := settings.Get("theme", &theme)
+theme, found, err := settings.Get("theme")
 if err != nil {
     log.Fatal(err)
 }
 fmt.Println(found, theme)
 ```
+
+A [List](docs/getting-started.md#edit-a-list) supports single and batch edits at zero-based positions. Variable, Map and List all accept ordinary Go values, `qortoo.JSON` for pre-encoded input and `qortoo.Value` for reuse.
 
 Without a connectivity option, `NewClient` uses the SDK-default no-op backend, so this
 example never leaves the process. See

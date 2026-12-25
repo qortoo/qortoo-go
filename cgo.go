@@ -11,12 +11,10 @@
 // Inside this repository, `make test` stages a matching SDK from the qortoo-rs
 // checkout selected by QORTOO_RS_DIR.
 //
-// A Client provides Counter, Variable, and Map. Variable holds one JSON value
-// and Map holds JSON values by key. Values cross the boundary as encoding/json
-// output and are stored verbatim. Applications sharing data across languages
-// must agree on its schema.
+// A Client provides Counter, Variable, Map and List. JSON writes accept Go
+// values, pre-encoded JSON or a previous Value. Decode results on demand.
 //
-// Every object returned by this package owns a native handle and must be
+// Each client, datatype or connectivity handle owns a native handle and must be
 // released with its Close method. As a backstop, an unreachable wrapper frees
 // its native handle via a runtime.AddCleanup cleanup, but cleanups are not
 // guaranteed to run — treat Close as the contract, not the cleanup. A datatype
@@ -55,6 +53,7 @@ extern void goQortooUserdataDrop(uintptr_t userdata);
 extern int32_t goQortooTxCallback(QortooCounter *tx_counter, uintptr_t userdata);
 extern int32_t goQortooVariableTxCallback(QortooVariable *tx_variable, uintptr_t userdata);
 extern int32_t goQortooMapTxCallback(QortooMap *tx_map, uintptr_t userdata);
+extern int32_t goQortooListTxCallback(QortooList *tx_list, uintptr_t userdata);
 
 // Non-static on purpose: cgo preambles are per-file translation units, so these
 // must have external linkage to be callable from the other files of this package.
@@ -77,6 +76,9 @@ QortooVariableTxCallback qortooGoVariableTxCB(void) {
 }
 QortooMapTxCallback qortooGoMapTxCB(void) {
 	return goQortooMapTxCallback;
+}
+QortooListTxCallback qortooGoListTxCB(void) {
+	return goQortooListTxCallback;
 }
 */
 import "C"
@@ -115,3 +117,9 @@ func takeOwnedBytes(b *C.QortooOwnedBytes) []byte {
 	}
 	return bytes.Clone(unsafe.Slice((*byte)(b.data), b.len))
 }
+
+func takeValue(out *C.QortooOwnedBytes, cerr *C.QortooError) (Value, error) {
+	return Value{raw: takeOwnedBytes(out)}, takeError(cerr)
+}
+
+func bytePtr(data []byte) *C.uint8_t { return (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))) }

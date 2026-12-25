@@ -8,7 +8,7 @@ against the exact `qortoo-rs` revision pinned in `.github/workflows/ci.yml`.
 
 - Go 1.25 or newer
 - `CGO_ENABLED=1` and a C toolchain
-- A native SDK containing `include/qortoo.h`, `lib/libqortoo_ffi.a`,
+- A matching native SDK with the ABI 1.5 List entry points and un-suffixed Variable and Map functions, containing `include/qortoo.h`, `lib/libqortoo_ffi.a`,
   `lib/pkgconfig/qortoo-ffi.pc`, and `manifest.json`
 
 The supported CI targets are Linux and macOS on the architectures provided by
@@ -135,7 +135,7 @@ type Profile struct {
     Age  int    `json:"age"`
 }
 
-// Set returns the value held just before the call — nil before the first Set.
+// Set returns the value held just before the call — JSON null before the first Set.
 previous, err := variable.Set(Profile{Name: "ada", Age: 36})
 if err != nil {
     log.Fatal(err)
@@ -143,7 +143,11 @@ if err != nil {
 fmt.Println(previous)
 
 var profile Profile
-if err := variable.Get(&profile); err != nil {
+current, err := variable.Get()
+if err != nil {
+    log.Fatal(err)
+}
+if err := current.Decode(&profile); err != nil {
     log.Fatal(err)
 }
 ```
@@ -152,19 +156,34 @@ This fragment continues the `client` from the Counter section above; [`examples/
 is the same walkthrough as its own standalone, runnable program (`go run
 ./examples/variable`), built by CI the same way `examples/counter` is.
 
-`Set` marshals with `encoding/json` before any native call, so a value it cannot
-marshal (a channel, a function, a cycle) is reported as the `encoding/json` error and
-leaves the variable untouched. `Get` decodes into the destination pointer exactly as
-`encoding/json` would.
+### JSON inputs and results
 
-The bytes are stored verbatim and are what a Rust or any other binding reads back, so
-the value must be JSON-representable and both sides must agree on the schema. A
-variable holds JSON null until the first `Set`, which is indistinguishable from an
-explicitly stored `nil`; decode into a pointer or an `any` to tell null apart from a
-stored zero value. Numbers reaching an `any` destination are kept exact as
-`json.Number` instead of being rounded through `float64`. See
-[Variable](https://github.com/qortoo/qortoo-rs/blob/main/docs/variable.md) in
-`qortoo-rs` for the cross-language value contract.
+Variable, Map and List encode ordinary inputs with `encoding/json`. A Go string stores a JSON string and a byte slice stores a base64 string. To store the number 123, pass `qortoo.JSON("123")`. A direct `qortoo.JSON` input preserves the exact bytes of one valid JSON value. An encoding or validation error leaves the datatype unchanged.
+
+Reads and edits that return a value give you a `qortoo.Value`. Its zero value represents JSON null. Use `String()` for JSON text, `Bytes()` for a copy or `Decode(&dst)` for a Go value. Numbers decoded into `any` use `json.Number`. A decoding error does not undo a completed write. Return the error from a transaction callback to roll back its edits. Pass a Value directly to another write to reuse its JSON without decoding it.
+
+## Edit a List
+
+```go
+items, err := client.SubscribeOrCreateList("items", nil)
+if err != nil {
+    log.Fatal(err)
+}
+defer items.Close()
+
+if err := items.InsertMany(0, []any{"a", qortoo.JSON(" 1.00 "), nil}); err != nil {
+    log.Fatal(err)
+}
+prior, err := items.Update(1, 2)
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(prior.String()) // " 1.00 " with its original whitespace
+```
+
+Positions start at zero. Insert before a position or append at `Len()`. `GetMany(pos, count)`, `UpdateMany(pos, values)` and `DeleteMany(pos, count)` return values in list order. Batch writes apply as one operation. Empty batches and out-of-range positions fail. Use `Delete(pos)` for one element and `Destroy()` for the entire List.
+
+## Local synchronization
 
 Without a connectivity option, `NewClient` uses the no-op backend. For local
 synchronization, share one `LocalConnectivity` between clients:
@@ -189,7 +208,7 @@ handles or callbacks in a long-running service.
 
 ## Read the Current Value as JSON
 
-Counter, Variable, and Map each provide `ToJSON() (json.RawMessage, error)`.
+Counter, Variable, Map and List each provide `ToJSON() (json.RawMessage, error)`.
 Use it to read the current local value without synchronizing:
 
 ```go
@@ -200,15 +219,14 @@ if err != nil {
 fmt.Println(string(raw))
 ```
 
-A new Counter returns `0`, a new Variable returns `null`, and a new Map
-returns `{}`. A Map includes all live entries, including entries whose value
+A new Counter returns `0`, a new Variable returns `null`, a new Map returns `{}` and a new List returns `[]`. A Map includes all live entries, including entries whose value
 is JSON null. Deleted entries are omitted. The SDK serializes the value as
 JSON, so original formatting and object key order may differ. This method
 requires the `qortoo_datatype_to_json` symbol introduced in native ABI 1.3.
 
 ## Destroy a Datatype
 
-Call `Destroy()` on a writable, subscribed Counter, Variable, or Map to schedule deletion of the entire datatype. Use `Unsubscribe()` to end only this client's subscription or `Map.Remove()` to remove a single entry.
+Call `Destroy()` on a writable, subscribed Counter, Variable, Map or List to schedule deletion of the entire datatype. Use `Unsubscribe()` to end only this client's subscription or `Map.Remove()` to remove a single entry.
 
 With manual connectivity, call `Sync()` on the same handle to confirm the request.
 

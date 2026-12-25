@@ -99,8 +99,8 @@ func (d *datatype) release() bool {
 }
 
 // ToJSON returns the current local value as JSON without synchronizing.
-// Counter returns an integer, Variable returns its stored JSON value, and Map
-// returns an object containing its live entries. JSON formatting and object key
+// Counter returns an integer, Variable returns its stored JSON value, Map returns
+// its live entries as an object, and List returns an array of live elements. JSON formatting and object key
 // order are unspecified. The returned bytes are owned by the caller.
 func (d *datatype) ToJSON() (json.RawMessage, error) {
 	defer runtime.KeepAlive(d)

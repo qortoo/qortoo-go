@@ -17,6 +17,7 @@ const (
 	TypeCounter  DataType = 0
 	TypeVariable DataType = 1
 	TypeMap      DataType = 2
+	TypeList     DataType = 3
 )
 
 // DatatypeState mirrors qortoo::DatatypeState (lifecycle and write access).

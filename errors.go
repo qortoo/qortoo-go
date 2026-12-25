@@ -28,6 +28,7 @@ const (
 	ErrCodePushBufferExceededMaxMemSize int32 = 211
 	ErrCodeServerRejected               int32 = 213
 	ErrCodeValueConversion              int32 = 214
+	ErrCodeInvalidDatatypeArgument      int32 = 215
 
 	// Observability (900–), only from InitObservability/ShutdownObservability
 	ErrCodeObservabilityAlreadyInitialized   int32 = 900

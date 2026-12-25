@@ -20,33 +20,32 @@ func TestMapDistinguishesMissingEntriesAndNull(t *testing.T) {
 
 	require.Equal(t, TypeMap, m.Type())
 	require.Zero(t, m.Len())
-	var dst any = "unchanged"
-	found, err := m.Get("", &dst)
+	dst, found, err := m.Get("")
 	require.NoError(t, err)
 	require.False(t, found)
-	require.Equal(t, "unchanged", dst)
+	require.Zero(t, dst)
 
 	previous, replaced, err := m.Put("", nil)
 	require.NoError(t, err)
 	require.False(t, replaced)
-	require.Nil(t, previous)
-	found, err = m.Get("", &dst)
+	require.Zero(t, previous)
+	dst, found, err = m.Get("")
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Nil(t, dst)
+	require.Equal(t, "null", dst.String())
 
 	previous, replaced, err = m.Put("", json.Number("9007199254740993"))
 	require.NoError(t, err)
 	require.True(t, replaced)
-	require.Nil(t, previous)
+	require.Equal(t, "null", previous.String())
 	previous, found, err = m.Remove("")
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, json.Number("9007199254740993"), previous)
+	require.Equal(t, "9007199254740993", previous.String())
 	previous, found, err = m.Remove("")
 	require.NoError(t, err)
 	require.False(t, found)
-	require.Nil(t, previous)
+	require.Zero(t, previous)
 
 	_, _, err = m.Put("bad-key", make(chan int))
 	require.Error(t, err)
@@ -54,7 +53,7 @@ func TestMapDistinguishesMissingEntriesAndNull(t *testing.T) {
 	require.Error(t, err)
 	require.Zero(t, m.Len())
 	m.Close()
-	_, err = m.Get("", &dst)
+	_, _, err = m.Get("")
 	require.Error(t, err)
 }
 
@@ -88,7 +87,7 @@ func TestMapTransactionAndSubscriptionPreserveEntryKeys(t *testing.T) {
 		}
 		return abort
 	}), abort)
-	_, err = escaped.Get(key, new(string))
+	_, _, err = escaped.Get(key)
 	require.Error(t, err)
 	require.NoError(t, m.Sync())
 
@@ -97,9 +96,10 @@ func TestMapTransactionAndSubscriptionPreserveEntryKeys(t *testing.T) {
 	t.Cleanup(sub.Close)
 	require.NoError(t, sub.Sync())
 	var value string
-	found, err := sub.Get(key, &value)
+	v, found, err := sub.Get(key)
 	require.NoError(t, err)
 	require.True(t, found)
+	require.NoError(t, v.Decode(&value))
 	require.Equal(t, "committed", value)
 	require.Equal(t, 1, sub.Len())
 }

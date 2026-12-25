@@ -8,7 +8,6 @@ import "C"
 
 import (
 	"context"
-	"encoding/json"
 	"runtime"
 	"unsafe"
 )
@@ -62,57 +61,41 @@ func (c *Client) SubscribeOrCreateMap(key string, opts *DatatypeOptions) (*Map, 
 	})
 }
 
-// Put marshals value to JSON and stores it at key. replaced reports whether
-// the entry existed. A previously stored JSON null returns (nil, true, nil).
-// Numbers in previous are decoded as json.Number. A marshalling error leaves
-// the map unchanged. A previous-value decoding error is returned after the write.
-func (m *Map) Put(key string, value any) (previous any, replaced bool, err error) {
-	data, err := json.Marshal(value)
+// Put stores value and returns the previous JSON. replaced includes stored nulls.
+func (m *Map) Put(key string, value any) (previous Value, replaced bool, err error) {
+	data, err := encodeValue(value)
 	if err != nil {
-		return nil, false, err
+		return Value{}, false, err
 	}
 	defer runtime.KeepAlive(m)
 	var out C.QortooOwnedBytes
 	var cerr C.QortooError
-	C.qortoo_map_put_raw(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)),
-		(*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), C.uintptr_t(len(data)), &out, &cerr)
+	C.qortoo_map_put(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)),
+		bytePtr(data), C.uintptr_t(len(data)), &out, &cerr)
 	return takeMapEntry(&out, &cerr)
 }
 
-// Get reads local state and decodes the value at key into dst. When the key
-// exists, dst must be a non-nil pointer and found is true even if decoding fails.
-// An absent key leaves dst unchanged and returns (false, nil). A stored JSON
-// null is decoded using the same rules as encoding/json.
-func (m *Map) Get(key string, dst any) (found bool, err error) {
+// Get returns local JSON and reports whether key exists, including stored nulls.
+func (m *Map) Get(key string) (value Value, found bool, err error) {
 	defer runtime.KeepAlive(m)
 	var out C.QortooOwnedBytes
 	var cerr C.QortooError
-	C.qortoo_map_get_raw(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)), &out, &cerr)
-	raw := takeOwnedBytes(&out)
-	if err := takeError(&cerr); err != nil || raw == nil {
-		return false, err
-	}
-	return true, newJSONDecoder(raw).Decode(dst)
-}
-
-// Remove deletes a live entry and returns its prior value. found distinguishes
-// an existing entry, including JSON null, from a missing key. As in Put,
-// numbers are decoded as json.Number and decoding follows the native mutation.
-func (m *Map) Remove(key string) (previous any, found bool, err error) {
-	defer runtime.KeepAlive(m)
-	var out C.QortooOwnedBytes
-	var cerr C.QortooError
-	C.qortoo_map_remove_raw(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)), &out, &cerr)
+	C.qortoo_map_get(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)), &out, &cerr)
 	return takeMapEntry(&out, &cerr)
 }
 
-func takeMapEntry(out *C.QortooOwnedBytes, cerr *C.QortooError) (any, bool, error) {
-	raw := takeOwnedBytes(out)
-	if err := takeError(cerr); err != nil || raw == nil {
-		return nil, false, err
-	}
-	value, err := decodeJSONValue(raw)
-	return value, true, err
+// Remove deletes key and returns its prior JSON when present.
+func (m *Map) Remove(key string) (previous Value, found bool, err error) {
+	defer runtime.KeepAlive(m)
+	var out C.QortooOwnedBytes
+	var cerr C.QortooError
+	C.qortoo_map_remove(m.ptr, (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(key))), C.uintptr_t(len(key)), &out, &cerr)
+	return takeMapEntry(&out, &cerr)
+}
+
+func takeMapEntry(out *C.QortooOwnedBytes, cerr *C.QortooError) (Value, bool, error) {
+	value, err := takeValue(out, cerr)
+	return value, value.raw != nil && err == nil, err
 }
 
 // Len returns the number of live entries in local state.
